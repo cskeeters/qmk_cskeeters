@@ -21,6 +21,8 @@
 #include "keycodes.h"
 #include "layer.h"
 #include "quantum_keycodes.h"
+#include "raw_hid.h"
+#include "usb_descriptor.h"
 
 #ifdef RGB_MATRIX_ENABLE
 #include "rgb.h"
@@ -38,6 +40,8 @@
 #include "vim.h"
 #include "control.h"
 #include "number_pad.h"
+#include "app.h"
+#include "sound.h"
 #include "eoe.h"
 
 enum custom_keycodes
@@ -52,6 +56,8 @@ enum custom_keycodes
 
   // Don't use TG so that we don't accidently turn it off
   ENABLE_NUMPAD,
+  ENABLE_APP,
+  ENABLE_SOUND,
 
   // This toggles two layers on
   NUMPAD_TIL_ENTER,
@@ -59,10 +65,11 @@ enum custom_keycodes
   // This toggles off both NUMPAD_LAYER and EOE_LAYER
   EXIT_NUMPAD,
   EXIT_NUMPAD_ENTER,
+  CLEAR_LAYER_STATE,
 
   // Convenient Macros
   LAUNCH_YOUTUBE,
-  LAUNCH_YOUTUBE_MUSIC
+  LAUNCH_YOUTUBE_MUSIC,
 };
 
 void keyboard_post_init_user(void)
@@ -72,6 +79,7 @@ void keyboard_post_init_user(void)
                       TO_STATE(VIM_LAYER));
 
 #ifdef REGISTER_ENABLE
+    // By Default, the next register store will be associated with "P"
     register_init(KC_P);
 #endif
 
@@ -92,13 +100,34 @@ uint8_t mod_config(uint8_t mod) {
     return mod;
 }
 
+
+uint8_t to_ascii(uint16_t keycode) {
+    if (keycode >= KC_A && keycode <= KC_Z) {
+        return 'a' + (keycode - KC_A);
+    }
+
+    // Numbers 1-9 (KC_1 = 0x1E through KC_9 = 0x26)
+    if (keycode >= KC_1 && keycode <= KC_9) {
+        return '1' + (keycode - KC_1);
+    }
+
+    if (keycode == KC_0) {
+        return '0';
+    }
+
+    return 0;
+}
+
+
+// The primary QMK Firmware hook that intercepts every key press and release event at the keymap
+// level before standard keycode processing occurs.
+//
+// NOTE: further processing of this key is skipped when this function returns false
+//
 // keycode can either be:
 //  * ENUMS from custom_keycodes
 //  * Keys like KC_ESCAPE (quantum/keycodes.h)
 //  * Macros like LT(CONTROL_LAYER, KC_GRAVE) - which would equal 0x4535 (quantum/quantum_keycodes.h)
-//
-// NOTE: further processing of this key is skipped when this function returns false
-
 bool process_record_user(uint16_t keycode, keyrecord_t *record)
 {
 
@@ -111,6 +140,40 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record)
         return false;
     }
 #endif
+
+    if (layer_state_is(APP_LAYER)) {
+        if (keycode != CLEAR_LAYER_STATE) {
+            if (record->event.pressed) {
+                uint8_t ascii = to_ascii(keycode);
+                if (ascii != 0) {
+                    uint8_t msg[RAW_EPSIZE] = {0};
+                    msg[0] = 0x77;
+                    msg[1] = ascii;
+                    dprintf("Sending %s via HID RAW\n", &msg[1]);
+                    raw_hid_send(msg, RAW_EPSIZE);
+                    return false;
+                }
+            }
+            return true;
+        }
+    }
+
+    if (layer_state_is(SOUND_LAYER)) {
+        if (keycode != CLEAR_LAYER_STATE) {
+            if (record->event.pressed) {
+                uint8_t ascii = to_ascii(keycode);
+                if (ascii != 0) {
+                    uint8_t msg[RAW_EPSIZE] = {0};
+                    msg[0] = 0xFF;
+                    msg[1] = ascii;
+                    dprintf("Sending %s via HID RAW\n", &msg[1]);
+                    raw_hid_send(msg, RAW_EPSIZE);
+                    return false;
+                }
+            }
+            return true;
+        }
+    }
 
     switch (keycode) {
         case DEBUG_DATA:
@@ -156,6 +219,22 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record)
             }
             return false;
 
+        case ENABLE_APP:
+            if (!record->event.pressed) {
+                dprintf("Turning on APP_LAYER in layer_state\n");
+                layer_on(APP_LAYER);
+                dprint_layers();
+            }
+            return false;
+
+        case ENABLE_SOUND:
+            if (!record->event.pressed) {
+                dprintf("Turning on APP_LAYER in layer_state\n");
+                layer_on(SOUND_LAYER);
+                dprint_layers();
+            }
+            return false;
+
         case NUMPAD_TIL_ENTER:
             if (!record->event.pressed) {
                 dprintf("Turning on NUMPAD_LAYER in layer_state\n");
@@ -166,7 +245,8 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record)
             }
             return false;
 
-        case EXIT_NUMPAD:
+        case CLEAR_LAYER_STATE:
+            // Clears layer_state, so only default_layer_state is on (mac, vim, etc.)
             if (!record->event.pressed) {
                 dprintf("Clearing layer_state\n");
                 layer_clear();
@@ -209,10 +289,12 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record)
 }
 
 const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
-    [BASE_LAYER]    = MATRIX_LAYOUT_65_ansi_blocker(BASE),
-    [MAC_LAYER]     = MATRIX_LAYOUT_65_ansi_blocker(MAC),
-    [VIM_LAYER]     = MATRIX_LAYOUT_65_ansi_blocker(VIM),
-    [CONTROL_LAYER] = MATRIX_LAYOUT_65_ansi_blocker(CONTROL),
-    [NUMPAD_LAYER]  = MATRIX_LAYOUT_65_ansi_blocker(NUMPAD),
-    [EOE_LAYER]     = MATRIX_LAYOUT_65_ansi_blocker(EOE),
+    [BASE_LAYER]       = MATRIX_LAYOUT_65_ansi_blocker(BASE),
+    [MAC_LAYER]        = MATRIX_LAYOUT_65_ansi_blocker(MAC),
+    [VIM_LAYER]        = MATRIX_LAYOUT_65_ansi_blocker(VIM),
+    [CONTROL_LAYER]    = MATRIX_LAYOUT_65_ansi_blocker(CONTROL),
+    [NUMPAD_LAYER]     = MATRIX_LAYOUT_65_ansi_blocker(NUMPAD),
+    [EOE_LAYER]        = MATRIX_LAYOUT_65_ansi_blocker(EOE),
+    [APP_LAYER]        = MATRIX_LAYOUT_65_ansi_blocker(APP),
+    [SOUND_LAYER]      = MATRIX_LAYOUT_65_ansi_blocker(SOUND),
 };

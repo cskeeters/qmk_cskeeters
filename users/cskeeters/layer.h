@@ -18,6 +18,9 @@ enum layer_names
     VIM_LAYER,
     NUMPAD_LAYER,
     EOE_LAYER, // (Keeps me from getting confused after I forget to press Escape)
+    APP_LAYER,
+    SOUND_LAYER,
+    //NOTE: Add new layers to dprint_layers
 
     // Keep CONTROL_LAYER last so that it takes priority over NUMPAD
     CONTROL_LAYER,

@@ -1,6 +1,6 @@
 #define BASE_ESC  LT(CONTROL_LAYER, KC_GRAVE) // KC_ESC
-#define BASE_1    KC_1
-#define BASE_2    KC_2
+#define BASE_1    LT(APP_LAYER, KC_1)
+#define BASE_2    LT(SOUND_LAYER, KC_2)
 #define BASE_3    KC_3
 #define BASE_4    KC_4
 #define BASE_5    KC_5
@@ -26,7 +26,9 @@
 #define BASE_P    KC_P
 #define BASE_LB   KC_LEFT_BRACKET
 #define BASE_RB   KC_RIGHT_BRACKET
-#define BASE_BSL  KC_BACKSLASH
+// #define BASE_BSL  KC_BACKSLASH
+#define BASE_BSL  LT(SOUND_LAYER, KC_BACKSLASH)
+
 
 #define BASE_CAP  KC_CAPS_LOCK
 #define BASE_A    KC_A

@@ -30,7 +30,7 @@
 #define NUMPAD_RB   KC_NO
 #define NUMPAD_BSL  KC_NO
 
-#define NUMPAD_CAP  EXIT_NUMPAD
+#define NUMPAD_CAP  CLEAR_LAYER_STATE
 #define NUMPAD_A    KC_NO
 #define NUMPAD_S    KC_NO
 #define NUMPAD_D    KC_NO
